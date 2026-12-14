@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="graphit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Handschrift">
+<title>Handschrift</title>
+<script>
+  /* Farbschema vor dem ersten Zeichnen setzen, damit nichts aufblitzt */
+  (function () {
+    try {
+      var t = (JSON.parse(localStorage.getItem('hs-settings') || '{}').theme) || 'auto';
+      if (['graphit', 'kreide', 'nacht'].indexOf(t) < 0) t = 'auto';
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'nacht' : 'graphit';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  })();
+</script>
+<link rel="preload" href="vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/phosphor/bold.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<header class="bar">
+  <a class="brand" href="#buchstaben" aria-label="Handschrift, zu den Buchstaben">
+    <canvas id="wordmark" hidden aria-hidden="true"></canvas>
+    <span id="wordmarkText">Handschrift</span>
+  </a>
+
+  <nav class="seg seg-nav" aria-label="Bereiche" style="--n:2">
+    <span class="seg-thumb" aria-hidden="true"></span>
+    <a href="#buchstaben" class="tab" data-view="glyphs">Buchstaben</a>
+    <a href="#text" class="tab" data-view="text">Text</a>
+  </nav>
+
+  <div class="bar-end">
+    <div class="ring" id="ring" role="img" aria-label="0 von 90 Zeichen erfasst">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="ring-track" cx="18" cy="18" r="15.5" pathLength="100"></circle>
+        <circle class="ring-fill" id="ringFill" cx="18" cy="18" r="15.5" pathLength="100"></circle>
+      </svg>
+      <span class="ring-num mono" id="ringNum" aria-hidden="true">0</span>
+    </div>
+    <details class="theme-menu" id="themeMenu">
+      <summary class="circle-btn" aria-label="Farbschema wählen"><i class="ph-bold ph-palette" aria-hidden="true"></i></summary>
+      <div class="menu" role="menu" aria-label="Farbschema" id="themeList"></div>
+    </details>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Buchstaben erfassen -->
+  <section class="view glyph-view" id="view-glyphs" aria-labelledby="h-glyphs">
+    <div class="pad-col">
+      <h1 class="sr-only" id="h-glyphs">Buchstaben erfassen</h1>
+      <div class="pad-head">
+        <button class="circle-btn" id="prevKey" aria-label="Vorheriges Zeichen"><i class="ph-bold ph-caret-left" aria-hidden="true"></i></button>
+        <div class="target">
+          <span class="target-char" id="targetChar">a</span>
+          <span class="target-info" id="targetInfo"></span>
+        </div>
+        <button class="circle-btn" id="nextKey" aria-label="Nächstes Zeichen"><i class="ph-bold ph-caret-right" aria-hidden="true"></i></button>
+      </div>
+
+      <div class="pad-wrap" id="padWrap"><canvas id="pad" aria-label="Schreibfeld, hier mit dem Stift schreiben"></canvas></div>
+
+      <div class="toolbar" role="toolbar" aria-label="Schreibfeld">
+        <button class="circle-btn" id="undo" aria-label="Letzten Strich zurücknehmen"><i class="ph-bold ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
+        <button class="circle-btn" id="clear" aria-label="Schreibfeld leeren"><i class="ph-bold ph-eraser" aria-hidden="true"></i></button>
+        <div class="stepper" role="group" aria-label="Anzahl Felder">
+          <span class="stepper-label">Felder</span>
+          <button id="cellsMinus" aria-label="Weniger Felder"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
+          <output id="cellsOut" class="mono">3</output>
+          <button id="cellsPlus" aria-label="Mehr Felder"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+        </div>
+        <button class="pill-btn primary" id="commit"><i class="ph-bold ph-check" aria-hidden="true"></i>Übernehmen</button>
+      </div>
+      <p class="hint">Schreib das Zeichen einmal in jedes Feld, auf die farbige Grundlinie. Kleinbuchstaben reichen bis zur gestrichelten Linie, Großbuchstaben und Oberlängen bis ganz oben.</p>
+
+      <div class="variants-head">
+        <h2>Gespeicherte Varianten</h2>
+        <button class="pill-btn small" id="removePair" hidden><i class="ph-bold ph-trash" aria-hidden="true"></i>Gruppe entfernen</button>
+      </div>
+      <div class="variants" id="variants"></div>
+    </div>
+
+    <aside class="index-col" aria-label="Zeichenübersicht">
+      <div class="card target-row">
+        <span>Varianten pro Zeichen</span>
+        <div class="stepper" role="group" aria-label="Ziel-Varianten pro Zeichen">
+          <button id="targetMinus" aria-label="Weniger Varianten"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
+          <output id="targetOut" class="mono">3</output>
+          <button id="targetPlus" aria-label="Mehr Varianten"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div id="index"></div>
+
+      <section class="card backup" aria-labelledby="h-backup">
+        <h2 id="h-backup">Zeichensatz sichern</h2>
+        <p>Deine Zeichen liegen nur in diesem Browser. Sicher sie ab und zu als Datei, dann kannst du sie auch auf einem anderen Gerät laden.</p>
+        <div class="btn-row">
+          <button class="pill-btn small" id="exportSet"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>Sichern</button>
+          <button class="pill-btn small" id="importSet"><i class="ph-bold ph-upload-simple" aria-hidden="true"></i>Laden</button>
+          <button class="pill-btn small danger" id="wipeSet"><i class="ph-bold ph-trash" aria-hidden="true"></i>Alles löschen</button>
+        </div>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </section>
+    </aside>
+  </section>
+
+  <!-- Text setzen -->
+  <section class="view text-view" id="view-text" aria-labelledby="h-text" hidden>
+    <div class="controls">
+      <h1 class="sr-only" id="h-text">Text in Handschrift setzen</h1>
+      <label class="section-label" for="src">Text</label>
+      <textarea id="src" name="text" rows="6" spellcheck="true" autocomplete="off"></textarea>
+      <div class="missing" id="missing" hidden></div>
+
+      <details open>
+        <summary>Schrift</summary>
+        <div class="card" id="ctl-font"></div>
+        <div class="card colors" role="group" aria-label="Tintenfarbe">
+          <span class="row-label">Tinte</span>
+          <div class="swatches" id="swatches"></div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Seite und Linien</summary>
+        <div class="seg seg-page" id="pageMode" role="group" aria-label="Seitenformat" style="--n:4">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button data-mode="gn">GoodNotes</button>
+          <button data-mode="a4">A4</button>
+          <button data-mode="bg">Vorlage</button>
+          <button data-mode="crop">Nur Text</button>
+        </div>
+        <div class="bg-tools" id="bgTools">
+          <button class="pill-btn small" id="pickBg"><i class="ph-bold ph-image" aria-hidden="true"></i>Vorlage laden</button>
+          <button class="pill-btn small" id="detectLines"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>Linien erkennen</button>
+          <input type="file" id="bgFile" accept="image/*" hidden>
+        </div>
+        <p class="hint" id="pageInfo"></p>
+        <div class="card" id="ctl-page"></div>
+        <div class="card">
+          <label class="switch-row"><span>Linien in der Vorschau</span><input type="checkbox" class="switch" role="switch" id="showLines"></label>
+          <label class="switch-row"><span>Linien mit exportieren</span><input type="checkbox" class="switch" role="switch" id="exportLines"></label>
+        </div>
+      </details>
+
+      <details>
+        <summary>Natürlichkeit</summary>
+        <div class="card" id="ctl-natural"></div>
+        <button class="pill-btn small" id="shuffle"><i class="ph-bold ph-shuffle" aria-hidden="true"></i>Neu mischen</button>
+      </details>
+
+      <div class="export-bar">
+        <div class="export-row">
+          <label class="sr-only" for="exportScale">Auflösung</label>
+          <select id="exportScale" name="exportScale">
+            <option value="1">1× Seitengröße</option>
+            <option value="2">2× schärfer</option>
+            <option value="3">3× sehr scharf</option>
+          </select>
+          <button class="pill-btn primary" id="sharePng" hidden><i class="ph-bold ph-share-network" aria-hidden="true"></i>Teilen</button>
+          <button class="pill-btn primary" id="downloadPng"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>PNG speichern</button>
+        </div>
+        <button class="pill-btn gn-btn" id="exportGn"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Als GoodNotes-Datei</button>
+        <p class="hint mono" id="exportInfo">Hintergrund ist durchsichtig.</p>
+      </div>
+    </div>
+
+    <div class="preview" id="preview">
+      <div id="pages"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
+<script src="goodnotes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
