@@ -41,16 +41,16 @@ const DEFAULTS = {
 
 const CONTROLS = {
   font: [
-    { k: 'size', label: 'Schriftgröße', min: 0.15, max: 0.8, step: 0.01, mul: 100, unit: '%' },
-    { k: 'letterSpace', label: 'Buchstabenabstand', min: -0.3, max: 0.8, step: 0.01, mul: 100, unit: '%' },
-    { k: 'wordSpace', label: 'Wortabstand', min: 0.2, max: 2, step: 0.01, mul: 100, unit: '%' },
-    { k: 'penMm', label: 'Stiftdicke', min: 0.1, max: 2.5, step: 0.05, mul: 1, unit: 'mm', dec: 2,
+    { k: 'size', label: 'Schriftgröße', min: 0.15, max: 1.5, hardMin: 0.02, step: 0.01, mul: 100, unit: '%' },
+    { k: 'letterSpace', label: 'Buchstabenabstand', min: -0.3, max: 2, hardMin: -2, step: 0.01, mul: 100, unit: '%' },
+    { k: 'wordSpace', label: 'Wortabstand', min: 0.2, max: 6, hardMin: 0, step: 0.01, mul: 100, unit: '%' },
+    { k: 'penMm', label: 'Stiftdicke', min: 0.1, max: 5, hardMin: 0.02, step: 0.05, mul: 1, unit: 'mm', dec: 2,
       presets: [{ label: 'Fein', v: 0.3 }, { label: 'Mittel', v: 0.5 }, { label: 'Dick', v: 0.9 }] },
-    { k: 'slant', label: 'Neigung', min: -20, max: 20, step: 0.5, mul: 1, unit: '°', dec: 1 },
+    { k: 'slant', label: 'Neigung', min: -30, max: 30, hardMin: -70, hardMax: 70, step: 0.5, mul: 1, unit: '°', dec: 1 },
   ],
   page: [
-    { k: 'lineGap', label: 'Zeilenabstand', min: 20, max: 300, step: 1, mul: 1, unit: 'px', modes: 'a4 bg crop' },
-    { k: 'gnBoxes', label: 'Zeilenabstand', min: 1, max: 5, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
+    { k: 'lineGap', label: 'Zeilenabstand', min: 20, max: 600, hardMin: 5, step: 1, mul: 1, unit: 'px', modes: 'a4 bg crop' },
+    { k: 'gnBoxes', label: 'Zeilenabstand', min: 1, max: 10, hardMin: 0.5, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
     { k: 'gnFirst', label: 'Erste Zeile von oben', min: 1, max: 30, step: 1, mul: 1, unit: 'Kästchen', modes: 'gn' },
     { k: 'gnLeft', label: 'Rand links', min: 0, max: 15, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
     { k: 'gnRight', label: 'Rand rechts', min: 0, max: 15, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
@@ -61,7 +61,7 @@ const CONTROLS = {
     { k: 'cropWidth', label: 'Zeilenbreite', min: 300, max: 4000, step: 10, mul: 1, unit: 'px', modes: 'crop' },
   ],
   natural: [
-    { k: 'jitter', label: 'Unregelmäßigkeit', min: 0, max: 1, step: 0.05, mul: 100, unit: '%' },
+    { k: 'jitter', label: 'Unregelmäßigkeit', min: 0, max: 1, hardMax: 5, step: 0.05, mul: 100, unit: '%' },
   ],
 };
 
@@ -221,6 +221,11 @@ let curKey = 'a';
 
 const cellW = (key) => 2.4 + 1.3 * (key.length - 1);
 const padAccent = () => cssVar('--accent', '#0a62d0');
+// Regler wächst mit, wenn im Zahlenfeld ein Wert außerhalb seines Bereichs steht
+function fitRange(r, c, v) {
+  r.min = String(Math.min(c.min, v));
+  r.max = String(Math.max(c.max, v));
+}
 function paintRange(r) {
   const p = ((+r.value - +r.min) / (+r.max - +r.min)) * 100;
   r.style.setProperty('--p', `${clamp(p, 0, 100)}%`);
@@ -823,7 +828,7 @@ function buildControls() {
       row.className = 'ctrl';
       if (c.modes) row.dataset.modes = c.modes;
       row.innerHTML = `<label for="${id}">${c.label}</label>
-        <span class="num"><input type="number" id="${id}-n" inputmode="decimal" aria-label="${c.label}, Wert"><span>${c.unit}</span></span>
+        <span class="num"><input type="text" id="${id}-n" inputmode="decimal" autocomplete="off" aria-label="${c.label}, Wert"><span>${c.unit}</span></span>
         <input type="range" id="${id}" min="${c.min}" max="${c.max}" step="${c.step}">`;
       if (c.presets) {
         const box = document.createElement('div');
@@ -841,11 +846,13 @@ function buildControls() {
       }
       host.append(row);
       const range = row.querySelector('input[type=range]');
-      const num = row.querySelector('input[type=number]');
+      const num = row.querySelector('.num input');
       range.oninput = () => { S[c.k] = +range.value; num.value = fmt(c, S[c.k]); paintRange(range); onSettingChange(); };
       num.onchange = () => {
-        const v = clamp((+num.value || 0) / c.mul, +range.min, +range.max);
-        S[c.k] = v; range.value = v; num.value = fmt(c, v); paintRange(range); onSettingChange();
+        const raw = parseFloat(String(num.value).replace(',', '.'));
+        if (!Number.isFinite(raw)) { num.value = fmt(c, S[c.k]); return; }
+        const v = clamp(raw / c.mul, c.hardMin ?? c.min, c.hardMax ?? Infinity);
+        S[c.k] = v; fitRange(range, c, v); range.value = v; num.value = fmt(c, v); paintRange(range); onSettingChange();
       };
     }
   }
@@ -891,7 +898,11 @@ function buildControls() {
   $('#exportScale').onchange = (e) => { S.exportScale = +e.target.value; saveSettings(); updateExportInfo(); };
   $('#src').oninput = () => { try { localStorage.setItem('hs-text', $('#src').value); } catch {} schedulePreview(); };
 
-  if (navigator.canShare && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) $('#sharePng').hidden = false;
+  if (navigator.canShare && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+    // Das Teilen-Menü kann auch „In Fotos sichern“ und „In Dateien sichern“, ein Knopf reicht
+    $('#sharePng').hidden = false;
+    $('#downloadPng').hidden = true;
+  }
   $('#sharePng').onclick = () => exportPng(true);
   $('#downloadPng').onclick = () => exportPng(false);
   $('#exportGn').onclick = () => exportGoodNotes();
@@ -904,7 +915,7 @@ function syncControls() {
   for (const list of Object.values(CONTROLS)) for (const c of list) {
     const r = $('#c-' + c.k), n = $('#c-' + c.k + '-n');
     if (!r) continue;
-    r.value = S[c.k]; n.value = fmt(c, S[c.k]);
+    fitRange(r, c, S[c.k]); r.value = S[c.k]; n.value = fmt(c, S[c.k]);
   }
   const ps = pageSize();
   if (ps) {

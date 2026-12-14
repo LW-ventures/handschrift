@@ -461,3 +461,8 @@ select option { background-color: var(--surface); color: var(--ink); }
 .gn-btn { width: 100%; margin-top: 8px; background: var(--fill); color: var(--ink); }
 .gn-btn:hover { background: var(--fill-2); }
 .gn-btn[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+
+/* iPad/iPhone: unter 16 px zoomt Safari beim Antippen eines Feldes heran */
+@media (pointer: coarse) {
+  .ctrl .num input, select, textarea, input[type="text"] { font-size: 16px; }
+}
