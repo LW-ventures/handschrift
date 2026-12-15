@@ -466,3 +466,12 @@ select option { background-color: var(--surface); color: var(--ink); }
 @media (pointer: coarse) {
   .ctrl .num input, select, textarea, input[type="text"] { font-size: 16px; }
 }
+
+/* iPad: Bereiche dürfen nur senkrecht scrollen. Safari lässt sonst die ganze Spalte
+   seitlich wegziehen, sobald etwas (z. B. ein Reglerknopf) einen Pixel übersteht. */
+html, body { overflow-x: clip; }
+.controls, .preview, .pad-col, .index-col { overscroll-behavior-x: none; }
+@media (min-width: 1024px) {
+  .controls, .pad-col, .index-col { overflow-x: hidden; overflow-y: auto; }
+}
+.controls input[type="range"] { width: 100%; max-width: 100%; box-sizing: border-box; margin-inline: 0; }
