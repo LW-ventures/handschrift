@@ -537,3 +537,8 @@ html, body { overflow-x: clip; }
 .skill-box h3 { margin: 0; font-size: 15px; }
 .skill-box p { margin: 6px 0 12px; }
 #exportSkill[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+.skill-steps { margin-top: 14px; padding: 14px 16px 16px; border-radius: 14px; background: var(--accent-soft); }
+.skill-steps .skill-done { margin: 0 0 8px; color: var(--ink); font-weight: 600; outline: none; }
+.skill-steps ol { margin: 0 0 14px; padding-left: 20px; color: var(--ink); font-size: 14px; }
+.skill-steps li + li { margin-top: 4px; }
+.skill-steps a.pill-btn { text-decoration: none; }

@@ -1,6 +1,6 @@
 ---
 name: handschrift
-description: Schreibt Text in der echten Handschrift des Nutzers und liefert eine GoodNotes-Datei (.goodnotes), PNG-Bilder nur auf Wunsch. Nutzen, wenn der Nutzer etwas "in meiner Handschrift", "handschriftlich", "als GoodNotes-Datei" oder "für GoodNotes" haben will, wenn er ein Arbeitsblatt (PDF oder Foto) ausgefüllt zurückhaben möchte, oder wenn er eine Aufgabe gelöst und handschriftlich aufgeschrieben haben will.
+description: Schreibt Text in der echten Handschrift des Nutzers oder füllt Arbeitsblätter (PDF, Foto) aus und liefert eine GoodNotes-Datei. Bei „in meiner Handschrift“, „handschriftlich“, „für GoodNotes“.
 ---
 
 # Handschrift

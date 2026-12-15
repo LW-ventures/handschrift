@@ -24,7 +24,28 @@ if (!code || code.length < 4) {
 const ROOT = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'quelle', 'index.html'), 'utf8');
 const ITER = 250000;
-const salt = crypto.randomBytes(16);
+const ziel = path.join(ROOT, 'index.html');
+
+/* Gleicher Code wie bisher? Dann das alte Salz behalten. So bleibt der
+   Schlüssel gleich und Geräte, die schon freigeschaltet sind, müssen den
+   Code nach einem Update nicht noch einmal eingeben. */
+function altesSalz() {
+  try {
+    const m = fs.readFileSync(ziel, 'utf8').match(/var BOX = (\{.*?\});/);
+    if (!m) return null;
+    const alt = JSON.parse(m[1]);
+    if (alt.iter !== ITER) return null;
+    const s = Buffer.from(alt.salt, 'base64');
+    const k = crypto.pbkdf2Sync(code.normalize('NFC'), s, ITER, 32, 'sha256');
+    const d = Buffer.from(alt.data, 'base64');
+    const dc = crypto.createDecipheriv('aes-256-gcm', k, Buffer.from(alt.iv, 'base64'));
+    dc.setAuthTag(d.subarray(d.length - 16));
+    dc.update(d.subarray(0, d.length - 16)); dc.final();
+    return s;
+  } catch (e) { return null; }
+}
+const behalten = altesSalz();
+const salt = behalten || crypto.randomBytes(16);
 const iv = crypto.randomBytes(12);
 const key = crypto.pbkdf2Sync(code.normalize('NFC'), salt, ITER, 32, 'sha256');
 const c = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -185,5 +206,7 @@ const seite = `<!DOCTYPE html>
 </html>
 `;
 
-fs.writeFileSync(path.join(ROOT, 'index.html'), seite);
+fs.writeFileSync(ziel, seite);
 console.log('index.html gesperrt (' + Math.round(seite.length / 1024) + ' KB). Klartext bleibt in quelle/index.html.');
+console.log(behalten ? 'Gleicher Code wie bisher: freigeschaltete Geräte bleiben freigeschaltet.'
+                     : 'Neuer Schlüssel: jedes Gerät fragt einmal nach dem Code.');

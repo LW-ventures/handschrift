@@ -575,10 +575,14 @@ function initBackup() {
       const zip = Skillpaket.buildSkillZip(GN, files, glyphs, S, S.pairs);
       const blob = new Blob([zip], { type: 'application/zip' });
       const f = new File([blob], 'handschrift.zip', { type: 'application/zip' });
-      if (navigator.canShare && navigator.canShare({ files: [f] }) && 'ontouchend' in document) {
-        try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') downloadBlob(blob, f.name); }
+      const teilen = !!(navigator.canShare && navigator.canShare({ files: [f] }) && 'ontouchend' in document);
+      $('#skillStepSave').hidden = !teilen;
+      $('#skillSteps').hidden = false;
+      if (teilen) {
+        try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') { downloadBlob(blob, f.name); $('#skillStepSave').hidden = true; } }
       } else downloadBlob(blob, f.name);
-      toast('Skill erstellt. Jetzt auf claude.ai bei den Skills hochladen.');
+      $('#skillDone').focus({ preventScroll: true });
+      $('#skillSteps').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } catch (e) {
       console.error(e);
       toast('Skill konnte nicht erstellt werden: ' + e.message);
