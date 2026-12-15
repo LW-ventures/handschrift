@@ -569,7 +569,7 @@ function initBackup() {
       const files = {};
       await Promise.all(Object.entries(Skillpaket.SOURCES).map(async ([to, from]) => {
         const r = await fetch(from + '?v=' + Date.now());
-        if (!r.ok) throw new Error(from);
+        if (!r.ok) throw new Error(from + ' fehlt (' + r.status + ')');
         files[to] = new Uint8Array(await r.arrayBuffer());
       }));
       const zip = Skillpaket.buildSkillZip(GN, files, glyphs, S, S.pairs);
@@ -581,7 +581,7 @@ function initBackup() {
       toast('Skill erstellt. Jetzt auf claude.ai bei den Skills hochladen.');
     } catch (e) {
       console.error(e);
-      toast('Skill konnte nicht erstellt werden.');
+      toast('Skill konnte nicht erstellt werden: ' + e.message);
     } finally { btn.removeAttribute('aria-busy'); }
   };
   $('#importFile').onchange = async (e) => {
