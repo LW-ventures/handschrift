@@ -28,7 +28,7 @@ const INKS = [
 const PAGE_A4 = { w: 1654, h: 2339 }; // A4 bei 200 dpi
 const GN = window.GoodNotes;           // Seite in GoodNotes-Einheiten, Karo 16 pt
 const PAGE_GN = { w: GN.PAGE.w, h: GN.PAGE.h };
-const PAGE_MODES = ['gn', 'a4', 'bg', 'crop'];
+const PAGE_MODES = ['gn', 'a4', 'crop'];
 
 const DEFAULTS = {
   theme: 'auto', cells: 3, target: 3, pairs: [],
@@ -49,7 +49,7 @@ const CONTROLS = {
     { k: 'slant', label: 'Neigung', min: -30, max: 30, hardMin: -70, hardMax: 70, step: 0.5, mul: 1, unit: '°', dec: 1 },
   ],
   page: [
-    { k: 'lineGap', label: 'Zeilenabstand', min: 20, max: 600, hardMin: 5, step: 1, mul: 1, unit: 'px', modes: 'a4 bg crop' },
+    { k: 'lineGap', label: 'Zeilenabstand', min: 20, max: 600, hardMin: 5, step: 1, mul: 1, unit: 'px', modes: 'a4 crop' },
     { k: 'gnBoxes', label: 'Zeilenabstand', min: 1, max: 10, hardMin: 0.5, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
     { k: 'gnFirst', label: 'Erste Zeile von oben', min: 1, max: 30, step: 1, mul: 1, unit: 'Kästchen', modes: 'gn' },
     { k: 'gnLeft', label: 'Rand links', min: 0, max: 15, step: 0.5, mul: 1, unit: 'Kästchen', dec: 1, modes: 'gn' },
@@ -669,15 +669,13 @@ function makeSetter(R) {
   return { word, missing };
 }
 
-let bgImg = null;
 const isGn = () => S.page === 'gn';
 const lineGap = () => (isGn() ? S.gnBoxes * GN.GRID : S.lineGap);
 const firstLine = () => (isGn() ? S.gnFirst * GN.GRID : S.firstLine);
 // Stiftdicke in Pixeln der Seite: GoodNotes rechnet in eigenen Einheiten, A4 und Vorlage gelten als 210 mm breit
-const penPx = (pg) => (isGn() ? S.penMm / GN.MM : S.penMm * ((S.page === 'bg' ? pg.w : PAGE_A4.w) / 210));
+const penPx = (pg) => (isGn() ? S.penMm / GN.MM : S.penMm * (PAGE_A4.w / 210));
 function pageSize() {
   if (isGn()) return PAGE_GN;
-  if (S.page === 'bg' && bgImg) return { w: bgImg.naturalWidth, h: bgImg.naturalHeight };
   if (S.page === 'crop') return null;
   return PAGE_A4;
 }
@@ -729,7 +727,6 @@ function renderPage(ctx, pg, L, scale, o) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, pg.w, pg.h);
   if (o.paper) { ctx.fillStyle = '#fcfcfd'; ctx.fillRect(0, 0, pg.w, pg.h); }
-  if (o.bg && bgImg && S.page === 'bg') ctx.drawImage(bgImg, 0, 0, pg.w, pg.h);
   // GoodNotes-Karo ist das echte Papier: in der Vorschau immer sichtbar
   if (isGn() && (o.paper || o.rules)) {
     ctx.strokeStyle = 'rgb(208, 210, 211)';
@@ -898,23 +895,9 @@ function buildControls() {
 
   $$('#pageMode button').forEach((b) => {
     b.onclick = () => {
-      if (b.dataset.mode === 'bg' && !bgImg) { $('#bgFile').click(); return; }
       S.page = b.dataset.mode; syncControls(); onSettingChange();
     };
   });
-  $('#pickBg').onclick = () => $('#bgFile').click();
-  $('#bgFile').onchange = async (e) => {
-    const f = e.target.files[0];
-    e.target.value = '';
-    if (!f) return;
-    const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
-    await setBackground(url);
-    try { await DB.set('bg', url); } catch {}
-    S.page = 'bg';
-    detectLines(true);
-    syncControls(); onSettingChange();
-  };
-  $('#detectLines').onclick = () => detectLines(false);
   $('#showLines').onchange = (e) => { S.showLines = e.target.checked; onSettingChange(); };
   $('#exportLines').onchange = (e) => { S.exportLines = e.target.checked; saveSettings(); };
   $('#shuffle').onclick = () => { S.seed = (Math.random() * 1e9) | 0; onSettingChange(); };
@@ -958,11 +941,9 @@ function syncControls() {
   $$('.presets .chip').forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.v - S.penMm) < 0.001)));
   $$('.ctrl input[type=range]').forEach(paintRange);
   $('#pageMode').style.setProperty('--i', String(Math.max(0, PAGE_MODES.indexOf(S.page))));
-  $('#detectLines').disabled = !bgImg;
   const info = $('#pageInfo');
   if (isGn()) info.textContent = 'Kariertes Papier wie in GoodNotes. Die Zeilen rasten auf die Kästchen ein, so liegt die Schrift beim Export genau richtig.';
-  else if (S.page === 'bg') info.textContent = bgImg ? `Vorlage ${bgImg.naturalWidth} × ${bgImg.naturalHeight} px. Exportiert wird in genau dieser Größe, so passt das Bild über die ganze Seite.` : 'Lade ein leeres Blatt aus GoodNotes als Bild.';
-  else if (S.page === 'a4') info.textContent = `A4 mit ${PAGE_A4.w} × ${PAGE_A4.h} px. Für genaue Linien: in GoodNotes eine leere Seite als Bild exportieren und als eigene Vorlage laden.`;
+  else if (S.page === 'a4') info.textContent = `A4 mit ${PAGE_A4.w} × ${PAGE_A4.h} px mit frei einstellbaren Linien. Für vorgedruckte Blätter gibt es den Reiter Blatt.`;
   else info.textContent = 'Zugeschnittener Textblock ohne Seitenränder. Die Zeilen haben genau den eingestellten Abstand.';
   updateExportInfo();
 }
@@ -979,63 +960,6 @@ function onSettingChange() {
   saveSettings();
   schedulePreview();
   if (window.scheduleSheet) scheduleSheet();
-}
-
-/* ---------- Vorlage und Linienerkennung ---------- */
-function setBackground(url) {
-  return new Promise((res) => {
-    const img = new Image();
-    img.onload = () => { bgImg = img; res(); };
-    img.onerror = () => { bgImg = null; toast('Bild konnte nicht geladen werden.'); res(); };
-    img.src = url;
-  });
-}
-function detectLines(silent) {
-  if (!bgImg) { if (!silent) toast('Erst eine Vorlage laden.'); return; }
-  const sw = Math.min(900, bgImg.naturalWidth);
-  const k = sw / bgImg.naturalWidth;
-  const sh = Math.round(bgImg.naturalHeight * k);
-  const c = document.createElement('canvas');
-  c.width = sw; c.height = sh;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(bgImg, 0, 0, sw, sh);
-  const data = x.getImageData(0, 0, sw, sh).data;
-  const x0 = Math.floor(sw * 0.3), x1 = Math.floor(sw * 0.7);
-  const rows = new Float32Array(sh);
-  for (let y = 0; y < sh; y++) {
-    let sum = 0, n = 0;
-    for (let xx = x0; xx < x1; xx += 2) {
-      const i = (y * sw + xx) * 4;
-      sum += 255 - (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-      n++;
-    }
-    rows[y] = sum / n;
-  }
-  const sorted = Array.from(rows).sort((a, b) => a - b);
-  const base = sorted[Math.floor(sh * 0.5)];
-  const score = Array.from(rows, (v) => v - base);
-  const top = Array.from(score).sort((a, b) => b - a)[Math.floor(sh * 0.01)] || 0;
-  const thr = Math.max(2.5, top * 0.4);
-  const peaks = [];
-  for (let y = 0; y < sh;) {
-    if (score[y] > thr) { const s = y; while (y < sh && score[y] > thr) y++; peaks.push((s + y - 1) / 2); }
-    else y++;
-  }
-  const fail = () => { if (!silent) toast('Keine regelmäßigen Linien gefunden. Stell den Abstand bitte von Hand ein.'); };
-  if (peaks.length < 4) return fail();
-  const diffs = peaks.slice(1).map((p, i) => p - peaks[i]).sort((a, b) => a - b);
-  const med = diffs[Math.floor(diffs.length / 2)];
-  if (med < 6) return fail();
-  const onGrid = peaks.filter((p, i) => i < peaks.length - 1 && Math.abs(peaks[i + 1] - p - med) < med * 0.12);
-  if (onGrid.length < 3) return fail();
-  // Durchschnittlicher Abstand über alle passenden Linien, genauer als der Median
-  const firstP = onGrid[0], lastP = onGrid[onGrid.length - 1];
-  const steps = Math.round((lastP - firstP) / med);
-  const gap = steps > 0 ? (lastP - firstP) / steps : med;
-  S.lineGap = Math.round(gap / k);
-  S.firstLine = Math.round(firstP / k);
-  saveSettings(); syncControls(); schedulePreview();
-  toast(`Linien erkannt: Abstand ${S.lineGap} px, erste Linie bei ${S.firstLine} px.`);
 }
 
 /* ---------- Export ---------- */
@@ -1209,8 +1133,7 @@ window.addEventListener('beforeunload', (e) => {
 /* ---------- Start ---------- */
 (async function init() {
   await loadGlyphs();
-  try { const bg = await DB.get('bg'); if (bg) await setBackground(bg); } catch {}
-  if (S.page === 'bg' && !bgImg) S.page = 'a4';
+  if (!PAGE_MODES.includes(S.page)) S.page = 'gn';   // früher gab es noch die Bild-Vorlage
   initThemes();
   applyTheme();
   initPad();

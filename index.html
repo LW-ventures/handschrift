@@ -21,7 +21,7 @@
 </script>
 <link rel="preload" href="vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/phosphor/bold.css">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -138,17 +138,11 @@
 
       <details open>
         <summary>Seite und Linien</summary>
-        <div class="seg seg-page" id="pageMode" role="group" aria-label="Seitenformat" style="--n:4">
+        <div class="seg seg-page" id="pageMode" role="group" aria-label="Seitenformat" style="--n:3">
           <span class="seg-thumb" aria-hidden="true"></span>
           <button data-mode="gn">GoodNotes</button>
           <button data-mode="a4">A4</button>
-          <button data-mode="bg">Vorlage</button>
           <button data-mode="crop">Nur Text</button>
-        </div>
-        <div class="bg-tools" id="bgTools">
-          <button class="pill-btn small" id="pickBg"><i class="ph-bold ph-image" aria-hidden="true"></i>Vorlage laden</button>
-          <button class="pill-btn small" id="detectLines"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>Linien erkennen</button>
-          <input type="file" id="bgFile" accept="image/*" hidden>
         </div>
         <p class="hint" id="pageInfo"></p>
         <div class="card" id="ctl-page"></div>
@@ -243,10 +237,10 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
-<script src="goodnotes.js?v=6"></script>
-<script src="app.js?v=6"></script>
-<script src="erkennung.js?v=6"></script>
-<script src="blatt.js?v=6"></script>
-<script src="skillpaket.js?v=6"></script>
+<script src="goodnotes.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="erkennung.js?v=7"></script>
+<script src="blatt.js?v=7"></script>
+<script src="skillpaket.js?v=7"></script>
 </body>
 </html>
