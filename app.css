@@ -475,3 +475,59 @@ html, body { overflow-x: clip; }
   .controls, .pad-col, .index-col { overflow-x: hidden; overflow-y: auto; }
 }
 .controls input[type="range"] { width: 100%; max-width: 100%; box-sizing: border-box; margin-inline: 0; }
+
+/* ---------- Arbeitsblatt ---------- */
+.sheet-file { padding: 14px 16px 16px; }
+.sheet-file p { margin: 0 0 12px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.sheet-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.sheet-tools .switch-row { padding: 0; font-size: 14px; color: var(--muted); }
+#sheetAdd[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.pill-btn:disabled { opacity: 0.45; cursor: default; filter: none; transform: none; }
+#sheetPages { display: grid; gap: 30px; justify-items: center; }
+.sheet-stage { position: relative; width: 100%; }
+.sheet-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3px; background: #fff; box-shadow: var(--paper-shadow); }
+.sheet-overlay { position: absolute; inset: 0; }
+.sheet-overlay.adding { cursor: crosshair; touch-action: none; }
+
+/* Felder: dezente Markierung, das ausgewählte deutlich */
+.field {
+  position: absolute; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: text;
+  -webkit-tap-highlight-color: transparent;
+}
+.show-fields .field { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.show-fields .field.is-filled { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
+.field:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.field.is-over { box-shadow: inset 0 0 0 1.5px var(--warn) !important; }
+.field.is-sel { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 0 0 0 2px var(--accent) !important; cursor: move; touch-action: none; z-index: 2; }
+.field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field-grip { display: none; position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #fff; cursor: nwse-resize; }
+.field.is-sel .field-grip { display: block; }
+.adding .field { pointer-events: none; }
+
+/* Eingabe direkt am Feld */
+.field-editor {
+  position: absolute; z-index: 5; width: min(380px, 100%); padding: 10px; border-radius: 18px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--hair), 0 12px 32px rgba(10, 14, 22, 0.22);
+  display: grid; gap: 8px;
+}
+.field-editor { grid-template-columns: minmax(0, 1fr); }
+.field-editor textarea { width: 100%; min-width: 0; box-sizing: border-box; min-height: 76px; font-size: 16px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.fe-bar { display: flex; align-items: center; gap: 4px; }
+.fe-pos { font-size: 12px; color: var(--muted); min-width: 44px; text-align: center; }
+.fe-size { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+.fe-size .mono { font-size: 12px; color: var(--muted); min-width: 42px; text-align: center; }
+.fe-bar .pill-btn { margin-left: auto; gap: 6px; padding: 0 14px; }
+.icon-btn {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink); font-size: 16px; cursor: pointer;
+}
+.icon-btn:hover { background: var(--fill); }
+.icon-btn:disabled { opacity: 0.35; cursor: default; background: transparent; }
+#fieldDelete { color: var(--warn); }
+
+/* Ladezustand in Blattform */
+.sheet-busy { margin-top: 6vh; }
+.skeleton-page { width: min(360px, 70vw); aspect-ratio: 210 / 297; border-radius: 4px; background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 300% 100%; box-shadow: var(--paper-shadow); }
+@media (prefers-reduced-motion: no-preference) { .skeleton-page { animation: skel 1.4s ease-in-out infinite; } }
+@keyframes skel { to { background-position: -150% 0; } }
+@media (pointer: coarse) { .icon-btn { width: 40px; height: 40px; } .field-grip { width: 28px; height: 28px; right: -12px; bottom: -12px; } }

@@ -76,6 +76,11 @@
     }));
   }
 
+  // Felder einer Unternachricht (rec -> Feld kind) bearbeiten: fn(felder) gibt Rohbytes zurück
+  function editInner(rec, kind, fn) {
+    return concat(parse(rec).map((f) => (f.field === kind && f.wire === 2 ? fBytes(kind, concat(fn(parse(f.value)))) : f.raw)));
+  }
+
   /* ---------- Kennungen ---------- */
   const rnd = (n) => { const a = new Uint8Array(n); (root.crypto || require('crypto').webcrypto).getRandomValues(a); return a; };
   function uuid() {
@@ -199,7 +204,8 @@
 
   /* ---------- Dokument zusammensetzen ---------- */
   // tpl: { events, pdf, searchPdf } als Uint8Array (aus dem Ordner goodnotes/)
-  // pages: [{ strokes: [{ pts: [x, y, ...], width, color: [r, g, b, a] }] }]
+  // pages: [{ strokes: [{ pts: [x, y, ...], width, color: [r, g, b, a] }], paper?: Index in opts.papers }]
+  // opts.papers: [{ pdf: Uint8Array (eine Seite), w, h (GoodNotes-Einheiten) }] statt des Karopapiers
   function build(tpl, pages, opts = {}) {
     if (!pages.length) pages = [{ strokes: [] }];
     // 1. alle zufälligen Kennungen der Vorlage neu vergeben, Seiteneintrag und Notizen gekoppelt
@@ -247,7 +253,36 @@
       };
       pageRecs.push(swap(pageRec)); entryRecs.push(swap(entryRec)); noteRecs.push(swap(notesRec));
     });
-    const rest = recs.filter((r) => ![30, 2, 54, 102].includes(kindOf(r)));
+    let rest = recs.filter((r) => ![30, 2, 54, 102].includes(kindOf(r)));
+    // eigenes Papier: je Blatt ein Anhang (Ereignis 6 + Status 105), Seiten verweisen darauf
+    const papers = opts.papers && opts.papers.length ? opts.papers : null;
+    const attachIds = [attachId];
+    if (papers) {
+      const att = rest.find((r) => kindOf(r) === 6);
+      const status = rest.find((r) => kindOf(r) === 105 && latin1(r).includes(attachId));
+      const attClones = [], statusClones = [];
+      papers.forEach((p, j) => {
+        const aid = j ? uuid() : attachId;
+        if (j) attachIds.push(aid);
+        const swap = (u8) => {
+          let t = latin1(u8);
+          if (j) t = t.split(attachId).join(aid).split(eventId(u8)).join(uuid());
+          return fromLatin1(t);
+        };
+        attClones.push(editInner(swap(att), 6, (fs) => fs.map((f) => (f.field === 5 ? fVarint(5, p.pdf.length) : f.raw))));
+        if (status) statusClones.push(swap(status));
+      });
+      // an derselben Stelle wie im Original einsetzen, damit die Reihenfolge der Ereignisse gleich bleibt
+      rest = rest.flatMap((r) => (r === att ? attClones : r === status ? statusClones : [r]));
+      // Seiten: Größe des Blatts, Karo- und Vorlagenangaben weg, Verweis auf den eigenen Anhang
+      pageRecs.forEach((r, i) => {
+        const j = Math.min(pages[i].paper || 0, papers.length - 1);
+        let t = r;
+        if (j) t = fromLatin1(latin1(t).split(attachId).join(attachIds[j]));
+        pageRecs[i] = editInner(t, 2, (fs) => fs.filter((f) => ![7, 9, 12, 18].includes(f.field))
+          .map((f) => (f.field === 8 ? fMsg(8, [fFloat(1, papers[j].w), fFloat(2, papers[j].h)]) : f.raw)));
+      });
+    }
     const first = rest.filter((r) => kindOf(r) === 6);
     const middle = rest.filter((r) => kindOf(r) !== 6 && kindOf(r) !== 10);
     const paging = rest.filter((r) => kindOf(r) === 10);
@@ -264,19 +299,47 @@
       files.push(['search/' + notes, fStr(5, entry)]);      // leere Handschrifterkennung
       files.push(['notes/' + notes, notesFile(pages[i].strokes, author, counter)]);
     });
-    searchIdx.push(delimited(concat([fStr(1, attachId), fStr(2, 'search/' + attachId), fVarint(3, 1)])));
-    files.push(['search/' + attachId, tpl.searchPdf]);
+    attachIds.forEach((aid) => {
+      searchIdx.push(delimited(concat([fStr(1, aid), fStr(2, 'search/' + aid), fVarint(3, 1)])));
+      files.push(['search/' + aid, tpl.searchPdf]);
+    });
     files.push(['index.search.pb', concat(searchIdx)]);
     files.push(['index.notes.pb', concat(notesIdx)]);
     files.push(['index.events.pb', events]);
     if (opts.thumbnail) files.push(['thumbnail.jpg', opts.thumbnail]);
-    files.push(['index.attachments.pb', delimited(concat([fStr(1, attachId), fStr(2, 'attachments/' + attachId)]))]);
-    files.push(['attachments/' + attachId, tpl.pdf]);
+    files.push(['index.attachments.pb', concat(attachIds.map((aid) => delimited(concat([fStr(1, aid), fStr(2, 'attachments/' + aid)]))))]);
+    attachIds.forEach((aid, j) => files.push(['attachments/' + aid, papers ? papers[j].pdf : tpl.pdf]));
     files.push(['schema.pb', Uint8Array.from([0x08, 0x18])]);
     return zip(files);
   }
 
-  const api = { PAGE, GRID, MM, build, tplStroke, segments, zip, crc32 };
+  /* ---------- PDF mit einem JPEG als Seite ---------- */
+  // w, h: Seitengröße in pt; jpeg: Uint8Array, pw x ph Pixel
+  function jpegPdf(jpeg, pw, ph, w, h) {
+    const parts = [], offs = [];
+    let len = 0;
+    const put = (x) => { const u = typeof x === 'string' ? fromLatin1(x) : x; parts.push(u); len += u.length; };
+    const obj = (n, body, stream) => {
+      offs[n] = len;
+      put(`${n} 0 obj\n${body}\n`);
+      if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); }
+      put('endobj\n');
+    };
+    const content = fromLatin1(`q ${w.toFixed(3)} 0 0 ${h.toFixed(3)} 0 0 cm /Im0 Do Q`);
+    put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w.toFixed(3)} ${h.toFixed(3)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+    obj(4, `<< /Type /XObject /Subtype /Image /Width ${pw} /Height ${ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
+    obj(5, `<< /Length ${content.length} >>`, content);
+    const xref = len;
+    let x = 'xref\n0 6\n0000000000 65535 f \n';
+    for (let n = 1; n <= 5; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+    put(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return concat(parts);
+  }
+
+  const api = { PAGE, GRID, MM, build, tplStroke, segments, zip, crc32, jpegPdf };
   root.GoodNotes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

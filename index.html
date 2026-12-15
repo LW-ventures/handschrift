@@ -21,7 +21,7 @@
 </script>
 <link rel="preload" href="vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/phosphor/bold.css">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -32,10 +32,11 @@
     <span id="wordmarkText">Handschrift</span>
   </a>
 
-  <nav class="seg seg-nav" aria-label="Bereiche" style="--n:2">
+  <nav class="seg seg-nav" aria-label="Bereiche" style="--n:3">
     <span class="seg-thumb" aria-hidden="true"></span>
     <a href="#buchstaben" class="tab" data-view="glyphs">Buchstaben</a>
     <a href="#text" class="tab" data-view="text">Text</a>
+    <a href="#blatt" class="tab" data-view="sheet">Blatt</a>
   </nav>
 
   <div class="bar-end">
@@ -178,10 +179,67 @@
       <div id="pages"></div>
     </div>
   </section>
+
+  <!-- Arbeitsblatt ausfüllen -->
+  <section class="view text-view sheet-view" id="view-sheet" aria-labelledby="h-sheet" hidden>
+    <div class="controls">
+      <h1 class="section-label" id="h-sheet">Arbeitsblatt</h1>
+      <div class="card sheet-file">
+        <p id="sheetName">Noch kein Blatt geladen.</p>
+        <div class="bg-tools">
+          <button class="pill-btn small" id="sheetPick" type="button"><i class="ph-bold ph-file-arrow-up" aria-hidden="true"></i>Blatt laden</button>
+          <button class="pill-btn small" id="sheetDetect" type="button"><i class="ph-bold ph-scan" aria-hidden="true"></i>Neu erkennen</button>
+        </div>
+        <input type="file" id="sheetFile" accept="application/pdf,.pdf,image/*" hidden>
+      </div>
+      <p class="hint">PDF oder Foto. Linien, Lücken und leere Tabellenzellen werden zu Feldern. Tipp ein Feld an und schreib, mit „Weiter“ geht es zum nächsten.</p>
+      <div class="sheet-tools">
+        <button class="pill-btn small" id="sheetAdd" type="button" aria-pressed="false"><i class="ph-bold ph-selection-plus" aria-hidden="true"></i>Feld ziehen</button>
+        <label class="switch-row"><span>Felder zeigen</span><input type="checkbox" class="switch" role="switch" id="sheetShow"></label>
+      </div>
+      <div class="missing" id="sheetMissing" hidden></div>
+
+      <details open>
+        <summary>Schrift auf dem Blatt</summary>
+        <div class="card" id="ctl-sheet"></div>
+        <p class="hint">Stiftdicke, Neigung, Abstände und Tinte stellst du im Bereich Text ein, sie gelten auch hier.</p>
+      </details>
+
+      <div class="export-bar">
+        <div class="export-row">
+          <button class="pill-btn primary" id="sheetShare" type="button" hidden><i class="ph-bold ph-share-network" aria-hidden="true"></i>PNG teilen</button>
+          <button class="pill-btn primary" id="sheetPng" type="button"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>PNG speichern</button>
+        </div>
+        <button class="pill-btn gn-btn" id="sheetGn" type="button"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Als GoodNotes-Datei</button>
+        <p class="hint mono" id="sheetInfo"></p>
+      </div>
+    </div>
+
+    <div class="preview">
+      <div id="sheetPages"></div>
+    </div>
+  </section>
 </main>
 
+<div class="field-editor" id="fieldEditor" role="dialog" aria-label="Feld ausfüllen" hidden>
+  <textarea id="fieldText" rows="3" spellcheck="true" autocomplete="off" aria-label="Text für dieses Feld"></textarea>
+  <div class="fe-bar">
+    <button class="icon-btn" id="fieldPrev" type="button" aria-label="Vorheriges Feld"><i class="ph-bold ph-arrow-left" aria-hidden="true"></i></button>
+    <span class="mono fe-pos" id="fieldPos"></span>
+    <span class="fe-size" role="group" aria-label="Schriftgröße in diesem Feld">
+      <button class="icon-btn" id="fieldSmaller" type="button" aria-label="Kleiner schreiben"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
+      <span class="mono" id="fieldScale">100 %</span>
+      <button class="icon-btn" id="fieldBigger" type="button" aria-label="Größer schreiben"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+    </span>
+    <button class="icon-btn" id="fieldDelete" type="button" aria-label="Feld löschen"><i class="ph-bold ph-trash" aria-hidden="true"></i></button>
+    <button class="icon-btn" id="fieldClose" type="button" aria-label="Schließen"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
+    <button class="pill-btn primary small" id="fieldNext" type="button">Weiter</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
-<script src="goodnotes.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="goodnotes.js?v=5"></script>
+<script src="app.js?v=5"></script>
+<script src="blatt.js?v=5"></script>
 </body>
 </html>

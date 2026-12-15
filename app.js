@@ -955,6 +955,7 @@ function updateExportInfo() {
 function onSettingChange() {
   saveSettings();
   schedulePreview();
+  if (window.scheduleSheet) scheduleSheet();
 }
 
 /* ---------- Vorlage und Linienerkennung ---------- */
@@ -1157,23 +1158,25 @@ function renderWordmark() {
 
 /* ---------- Ansichten ---------- */
 function route() {
-  const view = location.hash === '#text' ? 'text' : 'glyphs';
+  const view = location.hash === '#text' ? 'text' : location.hash === '#blatt' ? 'sheet' : 'glyphs';
   $('#view-glyphs').hidden = view !== 'glyphs';
   $('#view-text').hidden = view !== 'text';
-  $('.seg-nav').style.setProperty('--i', view === 'text' ? '1' : '0');
+  $('#view-sheet').hidden = view !== 'sheet';
+  $('.seg-nav').style.setProperty('--i', String(['glyphs', 'text', 'sheet'].indexOf(view)));
   $$('.tab').forEach((t) => {
     const on = t.dataset.view === view;
     t.classList.toggle('is-active', on);
     if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   if (view === 'glyphs') requestAnimationFrame(sizePad);
+  else if (view === 'sheet') requestAnimationFrame(showSheetView);
   else requestAnimationFrame(renderPreview);
 }
 
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (!$('#view-glyphs').hidden) sizePad(); else renderPreview(); }, 120);
+  resizeTimer = setTimeout(() => { if (!$('#view-glyphs').hidden) sizePad(); else if (!$('#view-sheet').hidden) scheduleSheet(); else renderPreview(); }, 120);
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', (e) => {
