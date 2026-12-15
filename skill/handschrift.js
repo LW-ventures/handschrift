@@ -4,11 +4,13 @@
    und erzeugt GoodNotes-Dateien und PNG-Bilder. Nur Node.js, keine Pakete.
 
    node handschrift.js info                          zeigt Zeichensatz, Stil und fehlende Zeichen
-   node handschrift.js erkennen <blatt.pdf|bild>     findet Schreibstellen -> felder.json + Übersichtsbilder
-   node handschrift.js setzen <auftrag.json>         erzeugt .goodnotes und PNG-Seiten
+   node handschrift.js erkennen <blatt.pdf|bild>     findet Schreibstellen -> felder.json + Übersichtsbilder (im Arbeitsordner)
+   node handschrift.js setzen <auftrag.json>         erzeugt die .goodnotes-Datei; PNGs nur mit "png": true im Auftrag
+                                                     Vorschau-PNGs zum Prüfen landen immer im Arbeitsordner
 
    Optionen: --zeichensatz <datei.json>  anderer Zeichensatz (z. B. vom Nutzer angehängt)
-             --aus <ordner>              Ausgabeordner (Standard /mnt/user-data/outputs, sonst ./ausgabe) */
+             --aus <ordner>              Ausgabeordner (Standard /mnt/user-data/outputs, sonst ./ausgabe)
+             --arbeit <ordner>           Arbeitsordner für Vorschau und Felder (Standard: Temp/handschrift-arbeit) */
 
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), cp = require('child_process'), os = require('os');
 const GN = require('./goodnotes.js');
@@ -26,6 +28,8 @@ const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const SET_FILE = opt('zeichensatz');
 const OUT = path.resolve(opt('aus') || (fs.existsSync('/mnt/user-data/outputs') ? '/mnt/user-data/outputs' : 'ausgabe'));
+// Arbeitsdateien (Vorschau-PNGs, Felder) gehören nicht in die Ausgabe für den Nutzer
+const WORK = path.resolve(opt('arbeit') || path.join(os.tmpdir(), 'handschrift-arbeit'));
 const [cmd, arg] = argv;
 
 function fail(msg) { console.error('FEHLER: ' + msg); process.exit(1); }
@@ -504,10 +508,11 @@ function simplify(pts, eps) {
 const safeName = (s) => String(s || 'Handschrift').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Handschrift';
 function writeOutputs(title, pages, st, opts) {
   fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(WORK, { recursive: true });
   const name = safeName(title);
   const col = hexRgb(st.color);
-  const files = [];
-  // PNG je Seite (zugleich Vorschau zum Prüfen)
+  const previews = [], files = [];
+  // PNG je Seite: immer als Vorschau im Arbeitsordner, in der Ausgabe nur auf Wunsch
   pages.forEach((pg, i) => {
     const img = pg.bg ? { W: pg.bg.W, H: pg.bg.H, rgb: Buffer.from(pg.bg.rgb) } : blank(RASTER_W, Math.round((RASTER_W * pg.h) / pg.w));
     const k = img.W / pg.w;
@@ -519,9 +524,11 @@ function writeOutputs(title, pages, st, opts) {
     }
     const r = Math.max(0.6, (st.penMm * PT_MM * k) / 2);
     for (const s of pg.strokes) drawPolyline(img, s.map((v) => v * k), r, col);
-    const f = path.join(OUT, pages.length > 1 ? `${name} - Seite ${i + 1}.png` : `${name}.png`);
+    const fname = pages.length > 1 ? `${name} - Seite ${i + 1}.png` : `${name}.png`;
+    const f = path.join(WORK, fname);
     writePng(f, img);
-    files.push(f);
+    previews.push(f);
+    if (opts.png) { const o = path.join(OUT, fname); fs.copyFileSync(f, o); files.push(o); }
   });
   // GoodNotes-Datei
   const tpl = { events: fs.readFileSync(path.join(ASSETS, 'vorlage.events.pb')), pdf: fs.readFileSync(path.join(ASSETS, 'papier.pdf')), searchPdf: fs.readFileSync(path.join(ASSETS, 'suche-papier.pb')) };
@@ -535,17 +542,23 @@ function writeOutputs(title, pages, st, opts) {
   let thumbnail = fs.readFileSync(path.join(ASSETS, 'vorschau-leer.jpg'));
   try {
     const tj = path.join(tmpDir(), 'vorschau.jpg');
-    python('import sys\nfrom PIL import Image\nim = Image.open(sys.argv[1]).convert("RGB")\nim.thumbnail((386, 2000))\nim.save(sys.argv[2], quality=72)', [files[0], tj]);
+    python('import sys\nfrom PIL import Image\nim = Image.open(sys.argv[1]).convert("RGB")\nim.thumbnail((386, 2000))\nim.save(sys.argv[2], quality=72)', [previews[0], tj]);
     thumbnail = fs.readFileSync(tj);
   } catch {}
   const data = GN.build(tpl, gnPages, { title: String(title || 'Handschrift'), papers: opts.papers || null, thumbnail: new Uint8Array(thumbnail) });
   const gf = path.join(OUT, `${name}.goodnotes`);
   fs.writeFileSync(gf, data);
   files.unshift(gf);
-  return files;
+  return { files, previews };
 }
 
 /* ---------- Befehle ---------- */
+const pct = (v) => `${Math.round(v * 100)} %`;
+function stilText(st) {
+  return [`Schriftgröße ${pct(st.size)}`, `Buchstabenabstand ${pct(st.letterSpace)}`, `Wortabstand ${pct(st.wordSpace)}`, `Stift ${st.penMm} mm`,
+    `Neigung ${st.slant}°`, `Tinte ${st.color}`, `Abstand zur Linie ${pct(st.lift)}`,
+    `Karo: Zeilen alle ${st.gnBoxes}, erste Zeile ${st.gnFirst}, Rand links ${st.gnLeft}, rechts ${st.gnRight} Kästchen`].join(', ');
+}
 function cmdInfo() {
   const set = loadSet();
   const keys = Object.keys(set.glyphs);
@@ -558,7 +571,7 @@ function cmdInfo() {
   const miss = [...want].filter((c) => !set.glyphs[c]);
   console.log(`Fehlen (werden als Lücke gesetzt): ${miss.length ? miss.join(' ') : 'keine'}`);
   console.log('Typografische Anführungszeichen und Gedankenstriche werden automatisch auf vorhandene Zeichen abgebildet.');
-  console.log('Stil:', JSON.stringify(set.stil));
+  console.log(`Gespeicherter Stil des Nutzers (gilt automatisch, nicht ändern): ${stilText(set.stil)}`);
 }
 
 function cmdErkennen(file) {
@@ -576,9 +589,9 @@ function cmdErkennen(file) {
     o.text = '';
     return o;
   });
-  fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(WORK, { recursive: true });
   const base = safeName(path.basename(file).replace(/\.[^.]+$/, ''));
-  const jf = path.join(OUT, `${base} - felder.json`);
+  const jf = path.join(WORK, `${base} - felder.json`);
   fs.writeFileSync(jf, JSON.stringify({ blatt: path.resolve(file), seiten: sheet.pages.map((p) => ({ b: r1(p.w), h: r1(p.h) })), felder: out }, null, 1));
   // Übersicht: Felder blau mit Nummer, Maßstab in pt am Rand
   const imgs = sheet.pages.map((pg, i) => {
@@ -593,7 +606,7 @@ function cmdErkennen(file) {
       if (f.linien) for (const l of f.linien) drawPolyline(img, [x0, l * k, x1, l * k], 0.8, [230, 120, 20]);
       drawNumber(img, x0 + px * 2, y0 + px * 2, f.nr, px, [255, 255, 255], blue);
     }
-    const p = path.join(OUT, sheet.pages.length > 1 ? `${base} - felder - Seite ${i + 1}.png` : `${base} - felder.png`);
+    const p = path.join(WORK, sheet.pages.length > 1 ? `${base} - felder - Seite ${i + 1}.png` : `${base} - felder.png`);
     writePng(p, img);
     return p;
   });
@@ -634,9 +647,12 @@ function cmdSetzen(file) {
     pages = res.pages; missing = res.missing;
     if (papier !== 'karo') papers = pages.map((pg) => ({ pdf: linedPdf(pg, pg.rules), w: pg.w * U, h: pg.h * U }));
   }
-  const files = writeOutputs(title, pages, st, { papers });
-  console.log(`Fertig: ${pages.length} Seite(n).`);
+  const { files, previews } = writeOutputs(title, pages, st, { papers, png: job.png === true });
+  console.log(`Fertig: ${pages.length} Seite(n). Für den Nutzer:`);
   files.forEach((f) => console.log('  ' + f));
+  console.log('Vorschau nur zum Prüfen (nicht an den Nutzer geben):');
+  previews.forEach((f) => console.log('  ' + f));
+  console.log(`Stil: ${stilText(st)}${job.stil ? ' (mit Änderungen aus dem Auftrag)' : ' (gespeicherte Einstellungen des Nutzers)'}`);
   if (missing.size) console.log(`ACHTUNG, diese Zeichen fehlen im Zeichensatz und wurden ausgelassen: ${[...missing].join(' ')}`);
   notes.forEach((n) => console.log('HINWEIS: ' + n));
 }
