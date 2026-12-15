@@ -531,3 +531,9 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: no-preference) { .skeleton-page { animation: skel 1.4s ease-in-out infinite; } }
 @keyframes skel { to { background-position: -150% 0; } }
 @media (pointer: coarse) { .icon-btn { width: 40px; height: 40px; } .field-grip { width: 28px; height: 28px; right: -12px; bottom: -12px; } }
+
+/* Skill-Export im Sicherungsbereich */
+.skill-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.skill-box h3 { margin: 0; font-size: 15px; }
+.skill-box p { margin: 6px 0 12px; }
+#exportSkill[aria-busy="true"] { opacity: 0.6; pointer-events: none; }

@@ -21,7 +21,7 @@
 </script>
 <link rel="preload" href="vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/phosphor/bold.css">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -110,6 +110,11 @@
           <button class="pill-btn small danger" id="wipeSet"><i class="ph-bold ph-trash" aria-hidden="true"></i>Alles löschen</button>
         </div>
         <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <div class="skill-box">
+          <h3>Claude schreibt für dich</h3>
+          <p>Lädt deine Schrift als Skill für Claude herunter. Auf claude.ai unter Einstellungen bei den Skills hochladen, dann kann Claude auch in der iPad-App Aufgaben und Arbeitsblätter in deiner Handschrift als GoodNotes-Datei liefern. Nach neuen Zeichen einfach erneut herunterladen und den alten Skill ersetzen.</p>
+          <button class="pill-btn small" id="exportSkill" type="button"><i class="ph-bold ph-package" aria-hidden="true"></i>Als Claude-Skill</button>
+        </div>
       </section>
     </aside>
   </section>
@@ -238,8 +243,10 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
-<script src="goodnotes.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="blatt.js?v=5"></script>
+<script src="goodnotes.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="erkennung.js?v=6"></script>
+<script src="blatt.js?v=6"></script>
+<script src="skillpaket.js?v=6"></script>
 </body>
 </html>

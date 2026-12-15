@@ -561,6 +561,29 @@ function initBackup() {
     downloadBlob(new Blob([data], { type: 'application/json' }), `handschrift-zeichensatz-${date}.json`);
   };
   $('#importSet').onclick = () => $('#importFile').click();
+  $('#exportSkill').onclick = async () => {
+    if (!Object.keys(glyphs).some(has)) { toast('Erst Buchstaben erfassen.'); return; }
+    const btn = $('#exportSkill');
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const files = {};
+      await Promise.all(Object.entries(Skillpaket.SOURCES).map(async ([to, from]) => {
+        const r = await fetch(from + '?v=' + Date.now());
+        if (!r.ok) throw new Error(from);
+        files[to] = new Uint8Array(await r.arrayBuffer());
+      }));
+      const zip = Skillpaket.buildSkillZip(GN, files, glyphs, S, S.pairs);
+      const blob = new Blob([zip], { type: 'application/zip' });
+      const f = new File([blob], 'handschrift.zip', { type: 'application/zip' });
+      if (navigator.canShare && navigator.canShare({ files: [f] }) && 'ontouchend' in document) {
+        try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') downloadBlob(blob, f.name); }
+      } else downloadBlob(blob, f.name);
+      toast('Skill erstellt. Jetzt auf claude.ai bei den Skills hochladen.');
+    } catch (e) {
+      console.error(e);
+      toast('Skill konnte nicht erstellt werden.');
+    } finally { btn.removeAttribute('aria-busy'); }
+  };
   $('#importFile').onchange = async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
