@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Handschrift">
+<meta name="robots" content="noindex, nofollow">
 <title>Handschrift</title>
 <script>
-  /* Farbschema vor dem ersten Zeichnen setzen, damit nichts aufblitzt */
   (function () {
     try {
       var t = (JSON.parse(localStorage.getItem('hs-settings') || '{}').theme) || 'auto';
@@ -19,228 +19,127 @@
     } catch (e) {}
   })();
 </script>
-<link rel="preload" href="vendor/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="vendor/phosphor/bold.css">
-<link rel="stylesheet" href="app.css?v=9">
+<style>
+  @font-face { font-family: "Geist"; src: url("vendor/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  [data-theme="graphit"] { --bg: #f5f5f7; --card: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --hair: rgba(0,0,0,.14); --accent: #0a62d0; --accent-ink: #fff; --bad: #c4312b; --shadow: 0 1px 2px rgba(29,29,31,.06), 0 18px 50px rgba(29,29,31,.10); }
+  [data-theme="kreide"]  { --bg: #eceef1; --card: #f8f9fb; --ink: #1b222b; --muted: #5f6b78; --hair: rgba(27,34,43,.16); --accent: #c2513a; --accent-ink: #fff; --bad: #b3261e; --shadow: 0 1px 2px rgba(27,34,43,.06), 0 18px 50px rgba(27,34,43,.10); }
+  [data-theme="nacht"]   { --bg: #0b0d12; --card: #151821; --ink: #f2f3f6; --muted: #959cab; --hair: rgba(255,255,255,.14); --accent: #3ddc97; --accent-ink: #062014; --bad: #ff8a80; --shadow: 0 18px 50px rgba(0,0,0,.45); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+    background: var(--bg); color: var(--ink);
+    font: 16px/1.45 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .gate { width: min(100%, 360px); padding: 28px 24px 24px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
+  .gate[hidden] { display: none; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+  p { margin: 0 0 22px; color: var(--muted); font-size: 15px; }
+  label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+  input {
+    width: 100%; height: 50px; padding: 0 14px; border-radius: 12px;
+    border: 1px solid var(--hair); background: var(--bg); color: var(--ink);
+    font: 600 22px/1 "Geist", system-ui, sans-serif; letter-spacing: .18em;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .err { min-height: 20px; margin: 8px 0 14px; color: var(--bad); font-size: 14px; }
+  button {
+    width: 100%; height: 48px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font: 650 16px/1 "Geist", system-ui, sans-serif;
+    transition: transform .15s cubic-bezier(.16,1,.3,1), opacity .15s;
+  }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .6; cursor: default; }
+  .shake { animation: shake .35s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { .shake { animation: none; } button { transition: none; } }
+</style>
 </head>
 <body>
-<a class="skip" href="#main">Zum Inhalt springen</a>
+<form class="gate" id="gate" hidden autocomplete="off">
+  <h1>Handschrift</h1>
+  <p>Diese Seite ist gesperrt.</p>
+  <label for="code">Zugangscode</label>
+  <input id="code" name="code" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+  <div class="err" id="err" role="alert" aria-live="polite"></div>
+  <button type="submit" id="go">Öffnen</button>
+</form>
+<script>
+(function () {
+  var BOX = {"v":1,"iter":250000,"salt":"K4zX/wpv2x4jM30e13rqLw==","iv":"c6IkpuyfYED9ykEk","data":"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","numeric":true};
+  var KEY = 'hs-zugang';
+  var form = document.getElementById('gate');
+  var input = document.getElementById('code');
+  var err = document.getElementById('err');
+  var go = document.getElementById('go');
+  if (BOX.numeric) input.setAttribute('inputmode', 'numeric');
 
-<header class="bar">
-  <a class="brand" href="#buchstaben" aria-label="Handschrift, zu den Buchstaben">
-    <canvas id="wordmark" hidden aria-hidden="true"></canvas>
-    <span id="wordmarkText">Handschrift</span>
-  </a>
+  function b64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function toB64(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 
-  <nav class="seg seg-nav" aria-label="Bereiche" style="--n:3">
-    <span class="seg-thumb" aria-hidden="true"></span>
-    <a href="#buchstaben" class="tab" data-view="glyphs">Buchstaben</a>
-    <a href="#text" class="tab" data-view="text">Text</a>
-    <a href="#blatt" class="tab" data-view="sheet">Blatt</a>
-  </nav>
+  function oeffnen(key) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(BOX.iv) }, key, b64(BOX.data)).then(function (buf) {
+      return new TextDecoder().decode(buf);
+    });
+  }
+  function zeigen(html) {
+    document.open();
+    document.write(html);
+    document.close();
+  }
+  function schluesselAusCode(code) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(code.normalize('NFC')), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', hash: 'SHA-256', salt: b64(BOX.salt), iterations: BOX.iter },
+          base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+      });
+  }
+  function formular() {
+    form.hidden = false;
+    input.focus();
+  }
 
-  <div class="bar-end">
-    <div class="ring" id="ring" role="img" aria-label="0 von 90 Zeichen erfasst">
-      <svg viewBox="0 0 36 36" aria-hidden="true">
-        <circle class="ring-track" cx="18" cy="18" r="15.5" pathLength="100"></circle>
-        <circle class="ring-fill" id="ringFill" cx="18" cy="18" r="15.5" pathLength="100"></circle>
-      </svg>
-      <span class="ring-num mono" id="ringNum" aria-hidden="true">0</span>
-    </div>
-    <details class="theme-menu" id="themeMenu">
-      <summary class="circle-btn" aria-label="Farbschema wählen"><i class="ph-bold ph-palette" aria-hidden="true"></i></summary>
-      <div class="menu" role="menu" aria-label="Farbschema" id="themeList"></div>
-    </details>
-  </div>
-</header>
+  if (!window.crypto || !crypto.subtle) {
+    form.hidden = false;
+    err.textContent = 'Dieser Browser kann die Seite nicht entschlüsseln.';
+    go.disabled = true;
+    return;
+  }
 
-<main id="main">
-  <!-- Buchstaben erfassen -->
-  <section class="view glyph-view" id="view-glyphs" aria-labelledby="h-glyphs">
-    <div class="pad-col">
-      <h1 class="sr-only" id="h-glyphs">Buchstaben erfassen</h1>
-      <div class="pad-head">
-        <button class="circle-btn" id="prevKey" aria-label="Vorheriges Zeichen"><i class="ph-bold ph-caret-left" aria-hidden="true"></i></button>
-        <div class="target">
-          <span class="target-char" id="targetChar">a</span>
-          <span class="target-info" id="targetInfo"></span>
-        </div>
-        <button class="circle-btn" id="nextKey" aria-label="Nächstes Zeichen"><i class="ph-bold ph-caret-right" aria-hidden="true"></i></button>
-      </div>
+  /* Auf diesem Gerät schon freigeschaltet? Dann direkt öffnen. */
+  var gemerkt = null;
+  try { gemerkt = localStorage.getItem(KEY); } catch (e) {}
+  if (gemerkt) {
+    crypto.subtle.importKey('raw', b64(gemerkt), 'AES-GCM', false, ['decrypt'])
+      .then(oeffnen).then(zeigen)
+      .catch(function () { try { localStorage.removeItem(KEY); } catch (e) {} formular(); });
+  } else {
+    formular();
+  }
 
-      <div class="pad-wrap" id="padWrap"><canvas id="pad" aria-label="Schreibfeld, hier mit dem Stift schreiben"></canvas></div>
-
-      <div class="toolbar" role="toolbar" aria-label="Schreibfeld">
-        <button class="circle-btn" id="undo" aria-label="Letzten Strich zurücknehmen"><i class="ph-bold ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
-        <button class="circle-btn" id="clear" aria-label="Schreibfeld leeren"><i class="ph-bold ph-eraser" aria-hidden="true"></i></button>
-        <div class="stepper" role="group" aria-label="Anzahl Felder">
-          <span class="stepper-label">Felder</span>
-          <button id="cellsMinus" aria-label="Weniger Felder"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
-          <output id="cellsOut" class="mono">3</output>
-          <button id="cellsPlus" aria-label="Mehr Felder"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
-        </div>
-        <button class="pill-btn primary" id="commit"><i class="ph-bold ph-check" aria-hidden="true"></i>Übernehmen</button>
-      </div>
-      <p class="hint">Schreib das Zeichen einmal in jedes Feld, auf die farbige Grundlinie. Kleinbuchstaben reichen bis zur gestrichelten Linie, Großbuchstaben und Oberlängen bis ganz oben.</p>
-
-      <div class="variants-head">
-        <h2>Gespeicherte Varianten</h2>
-        <button class="pill-btn small" id="removePair" hidden><i class="ph-bold ph-trash" aria-hidden="true"></i>Gruppe entfernen</button>
-      </div>
-      <div class="variants" id="variants"></div>
-    </div>
-
-    <aside class="index-col" aria-label="Zeichenübersicht">
-      <div class="card target-row">
-        <span>Varianten pro Zeichen</span>
-        <div class="stepper" role="group" aria-label="Ziel-Varianten pro Zeichen">
-          <button id="targetMinus" aria-label="Weniger Varianten"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
-          <output id="targetOut" class="mono">3</output>
-          <button id="targetPlus" aria-label="Mehr Varianten"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
-        </div>
-      </div>
-      <div id="index"></div>
-
-      <section class="card backup" aria-labelledby="h-backup">
-        <h2 id="h-backup">Zeichensatz sichern</h2>
-        <p>Deine Zeichen liegen nur in diesem Browser. Sicher sie ab und zu als Datei, dann kannst du sie auch auf einem anderen Gerät laden.</p>
-        <div class="btn-row">
-          <button class="pill-btn small" id="exportSet"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>Sichern</button>
-          <button class="pill-btn small" id="importSet"><i class="ph-bold ph-upload-simple" aria-hidden="true"></i>Laden</button>
-          <button class="pill-btn small danger" id="wipeSet"><i class="ph-bold ph-trash" aria-hidden="true"></i>Alles löschen</button>
-        </div>
-        <input type="file" id="importFile" accept=".json,application/json" hidden>
-        <div class="skill-box">
-          <h3>Claude schreibt für dich</h3>
-          <p>Lädt deine Schrift als Skill für Claude herunter. Auf claude.ai unter Einstellungen bei den Skills hochladen, dann kann Claude auch in der iPad-App Aufgaben und Arbeitsblätter in deiner Handschrift als GoodNotes-Datei liefern. Nach neuen Zeichen einfach erneut herunterladen und den alten Skill ersetzen.</p>
-          <button class="pill-btn small" id="exportSkill" type="button"><i class="ph-bold ph-package" aria-hidden="true"></i>Als Claude-Skill</button>
-        </div>
-      </section>
-    </aside>
-  </section>
-
-  <!-- Text setzen -->
-  <section class="view text-view" id="view-text" aria-labelledby="h-text" hidden>
-    <div class="controls">
-      <h1 class="sr-only" id="h-text">Text in Handschrift setzen</h1>
-      <label class="section-label" for="src">Text</label>
-      <textarea id="src" name="text" rows="6" spellcheck="true" autocomplete="off"></textarea>
-      <div class="missing" id="missing" hidden></div>
-
-      <details open>
-        <summary>Schrift</summary>
-        <div class="card" id="ctl-font"></div>
-        <div class="card colors" role="group" aria-label="Tintenfarbe">
-          <span class="row-label">Tinte</span>
-          <div class="swatches" id="swatches"></div>
-        </div>
-      </details>
-
-      <details open>
-        <summary>Seite und Linien</summary>
-        <div class="seg seg-page" id="pageMode" role="group" aria-label="Seitenformat" style="--n:3">
-          <span class="seg-thumb" aria-hidden="true"></span>
-          <button data-mode="gn">GoodNotes</button>
-          <button data-mode="a4">A4</button>
-          <button data-mode="crop">Nur Text</button>
-        </div>
-        <p class="hint" id="pageInfo"></p>
-        <div class="card" id="ctl-page"></div>
-        <div class="card">
-          <label class="switch-row"><span>Linien in der Vorschau</span><input type="checkbox" class="switch" role="switch" id="showLines"></label>
-          <label class="switch-row"><span>Linien mit exportieren</span><input type="checkbox" class="switch" role="switch" id="exportLines"></label>
-        </div>
-      </details>
-
-      <details>
-        <summary>Natürlichkeit</summary>
-        <div class="card" id="ctl-natural"></div>
-        <button class="pill-btn small" id="shuffle"><i class="ph-bold ph-shuffle" aria-hidden="true"></i>Neu mischen</button>
-      </details>
-
-      <div class="export-bar">
-        <div class="export-row">
-          <label class="sr-only" for="exportScale">Auflösung</label>
-          <select id="exportScale" name="exportScale">
-            <option value="1">1× Seitengröße</option>
-            <option value="2">2× schärfer</option>
-            <option value="3">3× sehr scharf</option>
-          </select>
-          <button class="pill-btn primary" id="sharePng" hidden><i class="ph-bold ph-share-network" aria-hidden="true"></i>PNG teilen</button>
-          <button class="pill-btn primary" id="downloadPng"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>PNG speichern</button>
-        </div>
-        <button class="pill-btn gn-btn" id="exportGn"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Als GoodNotes-Datei</button>
-        <p class="hint mono" id="exportInfo">Hintergrund ist durchsichtig.</p>
-      </div>
-    </div>
-
-    <div class="preview" id="preview">
-      <div id="pages"></div>
-    </div>
-  </section>
-
-  <!-- Arbeitsblatt ausfüllen -->
-  <section class="view text-view sheet-view" id="view-sheet" aria-labelledby="h-sheet" hidden>
-    <div class="controls">
-      <h1 class="section-label" id="h-sheet">Arbeitsblatt</h1>
-      <div class="card sheet-file">
-        <p id="sheetName">Noch kein Blatt geladen.</p>
-        <div class="bg-tools">
-          <button class="pill-btn small" id="sheetPick" type="button"><i class="ph-bold ph-file-arrow-up" aria-hidden="true"></i>Blatt laden</button>
-          <button class="pill-btn small" id="sheetDetect" type="button"><i class="ph-bold ph-scan" aria-hidden="true"></i>Neu erkennen</button>
-        </div>
-        <input type="file" id="sheetFile" accept="application/pdf,.pdf,image/*" hidden>
-      </div>
-      <p class="hint">PDF oder Foto. Linien, Lücken und leere Tabellenzellen werden zu Feldern. Tipp ein Feld an und schreib, mit „Weiter“ geht es zum nächsten.</p>
-      <div class="sheet-tools">
-        <button class="pill-btn small" id="sheetAdd" type="button" aria-pressed="false"><i class="ph-bold ph-selection-plus" aria-hidden="true"></i>Feld ziehen</button>
-        <label class="switch-row"><span>Felder zeigen</span><input type="checkbox" class="switch" role="switch" id="sheetShow"></label>
-      </div>
-      <div class="missing" id="sheetMissing" hidden></div>
-
-      <details open>
-        <summary>Schrift auf dem Blatt</summary>
-        <div class="card" id="ctl-sheet"></div>
-        <p class="hint">Stiftdicke, Neigung, Abstände und Tinte stellst du im Bereich Text ein, sie gelten auch hier.</p>
-      </details>
-
-      <div class="export-bar">
-        <div class="export-row">
-          <button class="pill-btn primary" id="sheetShare" type="button" hidden><i class="ph-bold ph-share-network" aria-hidden="true"></i>PNG teilen</button>
-          <button class="pill-btn primary" id="sheetPng" type="button"><i class="ph-bold ph-download-simple" aria-hidden="true"></i>PNG speichern</button>
-        </div>
-        <button class="pill-btn gn-btn" id="sheetGn" type="button"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Als GoodNotes-Datei</button>
-        <p class="hint mono" id="sheetInfo"></p>
-      </div>
-    </div>
-
-    <div class="preview">
-      <div id="sheetPages"></div>
-    </div>
-  </section>
-</main>
-
-<div class="field-editor" id="fieldEditor" role="dialog" aria-label="Feld ausfüllen" hidden>
-  <textarea id="fieldText" rows="3" spellcheck="true" autocomplete="off" aria-label="Text für dieses Feld"></textarea>
-  <div class="fe-bar">
-    <button class="icon-btn" id="fieldPrev" type="button" aria-label="Vorheriges Feld"><i class="ph-bold ph-arrow-left" aria-hidden="true"></i></button>
-    <span class="mono fe-pos" id="fieldPos"></span>
-    <span class="fe-size" role="group" aria-label="Schriftgröße in diesem Feld">
-      <button class="icon-btn" id="fieldSmaller" type="button" aria-label="Kleiner schreiben"><i class="ph-bold ph-minus" aria-hidden="true"></i></button>
-      <span class="mono" id="fieldScale">100 %</span>
-      <button class="icon-btn" id="fieldBigger" type="button" aria-label="Größer schreiben"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
-    </span>
-    <button class="icon-btn" id="fieldDelete" type="button" aria-label="Feld löschen"><i class="ph-bold ph-trash" aria-hidden="true"></i></button>
-    <button class="icon-btn" id="fieldClose" type="button" aria-label="Schließen"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
-    <button class="pill-btn primary small" id="fieldNext" type="button">Weiter</button>
-  </div>
-</div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
-<script src="goodnotes.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script src="erkennung.js?v=9"></script>
-<script src="blatt.js?v=9"></script>
-<script src="skillpaket.js?v=9"></script>
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = input.value.trim();
+    if (!code) return;
+    go.disabled = true; go.textContent = 'Prüfe …'; err.textContent = '';
+    var key;
+    schluesselAusCode(code).then(function (k) { key = k; return oeffnen(k); })
+      .then(function (html) {
+        return crypto.subtle.exportKey('raw', key).then(function (raw) {
+          try { localStorage.setItem(KEY, toB64(raw)); } catch (e) {}
+          zeigen(html);
+        });
+      })
+      .catch(function () {
+        go.disabled = false; go.textContent = 'Öffnen';
+        err.textContent = 'Der Code stimmt nicht.';
+        input.select();
+        form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+      });
+  });
+})();
+</script>
 </body>
 </html>

@@ -1,3 +1,6 @@
 # Alte Design-Variante, nur lokal
 varianten/
 _test/
+
+# Klartext der App-Seite, nur lokal (index.html ist die verschluesselte Fassung)
+quelle/
